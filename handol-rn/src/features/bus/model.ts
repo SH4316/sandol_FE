@@ -80,7 +80,7 @@ export interface ShuttleTimetable {
   entries: readonly ShuttleEntry[];
 }
 
-export type ShuttleStatus = 'upcoming' | 'flexible' | 'arrivalBoarding' | 'closed' | 'notOperating';
+export type ShuttleStatus = 'upcoming' | 'flexible' | 'arrivalBoarding' | 'closed' | 'notOperating' | 'unavailable';
 
 export interface NextShuttle {
   status: ShuttleStatus;
@@ -100,9 +100,9 @@ export function timeLabel(minutes: number): string {
   return `${h}:${m}`;
 }
 
-/** 운행 종료 · 미운행은 강조색 대신 비활성 색으로 보인다 */
+/** 출발 정보가 있을 때만 강조색으로 보인다 */
 export function isActive(n: NextShuttle): boolean {
-  return n.status !== 'closed' && n.status !== 'notOperating';
+  return n.status === 'upcoming' || n.status === 'flexible' || n.status === 'arrivalBoarding';
 }
 
 /** 카드 머리글 한 줄. 홈 카드와 셔틀 화면이 같은 문구를 쓴다 */

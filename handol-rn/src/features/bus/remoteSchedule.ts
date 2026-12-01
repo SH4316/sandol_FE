@@ -14,6 +14,9 @@ import {
 export interface RemoteSchedule {
   /** 응답이 가리키는 날짜 (YYYY-MM-DD, KST) */
   date: string;
+  /** null 은 기간 제한 없음, 필드가 없는 기존 응답은 undefined */
+  validFrom?: string | null;
+  validTo?: string | null;
   dayType: ShuttleDayType;
   /** 시간표 내용 해시. 날짜와 무관하다 (If-None-Match) */
   version: string;
@@ -42,6 +45,12 @@ const DIRECTION_BY_ID: Record<string, ShuttleDirection> = {
 };
 
 const DAY_TYPES: readonly string[] = ['weekday', 'saturday', 'sunday', 'holiday'];
+
+function isIsoDay(raw: unknown): raw is string {
+  if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+  const day = new Date(`${raw}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === raw;
+}
 
 /** "HH:MM" → 자정 기준 분. 형식이 다르면 null */
 function minutesOf(raw: unknown): number | null {
@@ -105,15 +114,22 @@ function parseEntries(routes: unknown, stops: ShuttleStops): RemoteSchedule['ent
 export function parseRemoteSchedule(json: unknown): RemoteSchedule | null {
   try {
     if (!isRecord(json)) return null;
-    const { date, version, day_type: dayType } = json;
-    if (typeof date !== 'string' || typeof version !== 'string' || typeof dayType !== 'string') return null;
+    const { date, version, day_type: dayType, valid_from: validFrom, valid_to: validTo } = json;
+    if (!isIsoDay(date) || typeof version !== 'string' || typeof dayType !== 'string') return null;
     if (!DAY_TYPES.includes(dayType)) return null;
+    if (validFrom != null && !isIsoDay(validFrom)) return null;
+    if (validTo != null && !isIsoDay(validTo)) return null;
+    if (validFrom && validTo && validFrom > validTo) return null;
     const stops = parseStops(json.stops);
     const entries = parseEntries(json.routes, stops);
     if (!entries) return null;
+    const outsidePeriod = (validFrom && date < validFrom) || (validTo && date > validTo);
+    if (outsidePeriod && Object.values(entries).some((list) => list.length > 0)) return null;
     const source = json.source;
     return {
       date,
+      validFrom,
+      validTo,
       dayType: dayType as ShuttleDayType,
       version,
       needsReview: isRecord(source) && source.needs_review === true,

@@ -3,19 +3,31 @@ import { HandolCard, HandolIconButton, HText, Icon, colors, metrics, spacing } f
 import { headline, isActive, type NextShuttle } from '../model';
 
 /** 다음 버스 카드 (2156:490) */
-export function NextBusCard({ next, onRefresh }: { next: NextShuttle; onRefresh: () => void }) {
+export function NextBusCard({ next, isReference, onRefresh }: {
+  next: NextShuttle;
+  isReference: boolean;
+  onRefresh: () => void;
+}) {
   return (
     <HandolCard>
       <View style={styles.header}>
         <HText weight="bold" tone="onPrimary">
           다음 버스
         </HText>
-        <View style={{ flex: 1 }} />
-        <View style={styles.dot} />
-        <View style={{ width: spacing.xs }} />
-        <HText weight="bold" tone="onPrimary">
-          실시간
-        </HText>
+        {next.status !== 'unavailable' ? (
+          <>
+            <View style={{ flex: 1 }} />
+            {isReference ? null : (
+              <>
+                <View style={styles.dot} />
+                <View style={{ width: spacing.xs }} />
+              </>
+            )}
+            <HText weight="bold" tone="onPrimary">
+              {isReference ? '참고 시간표' : '실시간'}
+            </HText>
+          </>
+        ) : null}
       </View>
       <View style={styles.body}>
         <Icon name="busNext" />

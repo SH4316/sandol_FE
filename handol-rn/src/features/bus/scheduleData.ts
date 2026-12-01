@@ -1,3 +1,4 @@
+import { isoDate } from '@/core/utils/dateFormatter';
 import { isHoliday } from './holidays';
 import {
   routeOf,
@@ -10,9 +11,17 @@ import {
 
 /**
  * 내장 시간표 (Flutter shuttle_schedule_data.dart). 서버도 기기 캐시도 못 쓸 때의 대체 경로다.
- * 2026-2학기(9.1 ~ 12.22) 학교 공지 이미지 기준. 학기마다 수동 갱신 필요.
+ * 2026-2학기 학교 공지 이미지 기준. 학기마다 수동 갱신 필요.
  * - 노선1(정왕역↔본교): 평일 전용 / 노선2(제2캠퍼스): 평일 · 토요일, 일 · 공휴일 미운행
  */
+
+const BUILTIN_VALID_FROM = '2026-09-01';
+const BUILTIN_VALID_TO = '2026-12-22';
+
+export function hasBuiltinTimetable(now: Date): boolean {
+  const date = isoDate(now);
+  return date >= BUILTIN_VALID_FROM && date <= BUILTIN_VALID_TO;
+}
 
 /** 서버 stops 를 못 받을 때 쓰는 정류장. 키는 서버 정류장 id */
 export const BUILTIN_STOPS: ShuttleStops = {

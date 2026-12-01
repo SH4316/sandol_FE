@@ -16,30 +16,39 @@ export async function readScheduleCache(): Promise<RemoteSchedule | null> {
 }
 
 /**
- * 서버를 못 받을 때 cached 를 today 에 써도 되는지. 같은 날이면 그대로,
- * 다른 날이면 앱 공휴일 목록으로 본 오늘 요일 구분이 같을 때만 쓴다. (today = KST 벽시계 Date)
- * ponytail: 오프라인이 학기 경계를 넘기면 지난 학기 캐시가 남는다. valid_from/valid_to 는 다시 보지 않는다.
+ * 같은 날짜의 미운행 응답도 그대로 쓴다. 다른 날짜에는 두 날짜가 모두 운행 기간에
+ * 속하고 요일 구분이 같은 경우에만 재사용한다. (today = KST 벽시계 Date)
  */
 export function usableOn(cached: RemoteSchedule, todayIso: string, today: Date): boolean {
-  return cached.date === todayIso || cached.dayType === dayTypeOf(today);
+  const { date, validFrom, validTo, dayType } = cached;
+  if (date === todayIso) return true;
+  if (validFrom === undefined || validTo === undefined || dayType !== dayTypeOf(today)) return false;
+  return (
+    (validFrom === null || (date >= validFrom && todayIso >= validFrom)) &&
+    (validTo === null || (date <= validTo && todayIso <= validTo))
+  );
 }
 
 /**
- * 오늘(KST) 시간표를 서버에서 받는다. 같은 날 캐시가 있으면 version 으로 If-None-Match 를 붙이고 304 면 캐시를 쓴다
- * (version 은 날짜와 무관해 다른 날 캐시에는 붙이지 않는다). 실패 · 형식 불일치면 null → 호출부가 캐시 · 내장으로 대체한다.
+ * 오늘(KST) 시간표를 서버에서 받는다. 같은 날 캐시가 있으면 날짜를 포함한 ETag 로 재검증한다.
  */
-export async function fetchRemoteSchedule(todayIso: string, cached: RemoteSchedule | null): Promise<RemoteSchedule | null> {
+export async function fetchRemoteSchedule(
+  todayIso: string,
+  cached: RemoteSchedule | null,
+  signal?: AbortSignal,
+): Promise<RemoteSchedule | null> {
   const sameDay = cached?.date === todayIso;
   try {
     const body = await api.get<unknown>('/static-info/bus/timetable', {
       query: { date: todayIso },
-      headers: sameDay && cached ? { 'If-None-Match': `"${cached.version}"` } : undefined,
+      headers: sameDay && cached ? { 'If-None-Match': `"${cached.version}-${todayIso.replace(/-/g, '')}"` } : undefined,
+      signal,
     });
     const remote = parseRemoteSchedule(body);
-    if (!remote) return null;
+    if (signal?.aborted || remote?.date !== todayIso) return null;
     await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(body)).catch(() => undefined);
     return remote;
   } catch (e) {
-    return e instanceof ApiError && e.status === 304 ? cached : null;
+    return sameDay && e instanceof ApiError && e.status === 304 ? cached : null;
   }
 }

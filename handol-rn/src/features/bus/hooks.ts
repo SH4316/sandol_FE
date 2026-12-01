@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUserLocation } from '@/core/location/userLocation';
 import { isoDate } from '@/core/utils/dateFormatter';
 import { buildBoard, type ShuttleBoard } from './board';
@@ -11,18 +11,30 @@ import { BUILTIN_STOPS } from './scheduleData';
 import { chooseDirection, useChosenDirection, useShuttleClockMinute } from './store';
 
 const SCHEDULE_STALE_MS = 5 * 60_000;
+const SCHEDULE_CACHE_QUERY_KEY = ['bus', 'timetable-cache'] as const;
 
 /** 기준 시각 + 서버 시간표(없으면 null → 내장) + 정류장. 대체 순서: 서버 → 기기 캐시 → 내장 */
 export function useShuttleSchedule() {
+  const queryClient = useQueryClient();
   const minute = useShuttleClockMinute();
   const now = useMemo(() => new Date(minute), [minute]); // KST 벽시계 (getUTC*)
   const todayIso = isoDate(now);
 
-  const cacheQuery = useQuery({ queryKey: ['bus', 'timetable-cache'], queryFn: readScheduleCache, staleTime: Infinity });
+  const cacheQuery = useQuery({
+    queryKey: SCHEDULE_CACHE_QUERY_KEY,
+    queryFn: readScheduleCache,
+    staleTime: Infinity,
+    networkMode: 'always',
+  });
   const cached = cacheQuery.data ?? null;
   const remoteQuery = useQuery({
     queryKey: ['bus', 'timetable', todayIso],
-    queryFn: () => fetchRemoteSchedule(todayIso, cached),
+    queryFn: async ({ signal }) => {
+      const latest = queryClient.getQueryData<RemoteSchedule | null>(SCHEDULE_CACHE_QUERY_KEY) ?? null;
+      const remote = await fetchRemoteSchedule(todayIso, latest, signal);
+      if (remote && !signal.aborted) queryClient.setQueryData(SCHEDULE_CACHE_QUERY_KEY, remote);
+      return remote;
+    },
     enabled: cacheQuery.isFetched,
     staleTime: SCHEDULE_STALE_MS,
     retry: false,

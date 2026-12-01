@@ -1,5 +1,6 @@
 import { parseRemoteSchedule, remoteTimetable } from '../remoteSchedule';
 import { buildBoard } from '../board';
+import { usableOn } from '../remoteSource';
 
 const direction = (id: string, from: string, segments: unknown[]) => ({ id, from, segments });
 
@@ -76,8 +77,48 @@ describe('parseRemoteSchedule', () => {
     expect(parseRemoteSchedule('text')).toBeNull();
   });
   it('서버 시간표가 있으면 내장 대신 쓴다', () => {
-    const r = parseRemoteSchedule(body());
+    const r = parseRemoteSchedule(body({ date: '2026-11-29' }));
     const b = buildBoard(r, 'schoolToJeongwang', new Date(Date.UTC(2026, 10, 29, 8, 55))); // 일요일이지만 서버가 정한 시간표
+    expect(b.isReference).toBe(false);
     expect(b.next).toMatchObject({ status: 'upcoming', departureMinutes: 540 });
+  });
+  it('유효기간이 역순이거나 유효하지 않은 날짜면 거부한다', () => {
+    expect(parseRemoteSchedule(body({ valid_from: '2026-02-30' }))).toBeNull();
+    expect(parseRemoteSchedule(body({ valid_from: '2026-12-22', valid_to: '2026-09-01' }))).toBeNull();
+    expect(parseRemoteSchedule(body({ valid_to: '2026-11-23' }))).toBeNull();
+  });
+  it('운행 기간 밖의 조회일에 서버가 돌려준 빈 시간표는 그날 미운행으로 표시한다', () => {
+    const r = parseRemoteSchedule(body(
+      { date: '2026-12-28', valid_from: '2026-09-01', valid_to: '2026-12-22' },
+      (routes) => routes.forEach((route) => (route.directions as { segments: unknown[] }[]).forEach((d) => { d.segments = []; })),
+    ));
+    const now = new Date('2026-12-28T09:00:00Z');
+    expect(r).not.toBeNull();
+    expect(usableOn(r!, '2026-12-28', now)).toBe(true);
+    expect(usableOn(r!, '2026-12-22', new Date('2026-12-22T09:00:00Z'))).toBe(false);
+    expect(buildBoard(r, 'schoolToJeongwang', now).next.status).toBe('notOperating');
+  });
+});
+
+describe('캐시 시간표 재사용', () => {
+  it.each([
+    ['2026-08-31', false],
+    ['2026-09-01', true],
+    ['2026-11-28', false],
+    ['2026-12-22', true],
+    ['2026-12-23', false],
+  ])('기간과 요일을 확인한다: %s', (date, expected) => {
+    const r = parseRemoteSchedule(body({ valid_from: '2026-09-01', valid_to: '2026-12-22' }));
+    expect(usableOn(r!, date, new Date(`${date}T09:00:00Z`))).toBe(expected);
+  });
+  it('기간 필드가 생략된 기존 캐시는 조회일에만 쓰고, 명시적인 null은 열린 경계로 쓴다', () => {
+    const today = new Date('2026-12-28T09:00:00Z');
+    const legacy = parseRemoteSchedule(body());
+    const open = parseRemoteSchedule(body({ valid_from: '2026-09-01', valid_to: null }));
+    const unbounded = parseRemoteSchedule(body({ valid_from: null, valid_to: null }));
+    expect(usableOn(legacy!, '2026-11-24', new Date('2026-11-24T09:00:00Z'))).toBe(true);
+    expect(usableOn(legacy!, '2026-12-28', today)).toBe(false);
+    expect(usableOn(open!, '2026-12-28', today)).toBe(true);
+    expect(usableOn(unbounded!, '2026-12-28', today)).toBe(true);
   });
 });

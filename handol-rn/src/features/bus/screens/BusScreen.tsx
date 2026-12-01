@@ -25,7 +25,7 @@ const CARD_GAP = 27;
 export default function BusScreen() {
   const [direction, select] = useShuttleDirection();
   const board = useShuttleBoard(direction);
-  const { stops, now, next, transfers, timetable, reversedTimetable, reversed, needsReview } = board;
+  const { stops, now, next, transfers, timetable, reversedTimetable, reversed, isReference, needsReview } = board;
   const [refreshing, setRefreshing] = useState(false);
   const [picking, setPicking] = useState<StopEnd | null>(null);
   const location = useUserLocation();
@@ -71,24 +71,29 @@ export default function BusScreen() {
         <RouteCard direction={direction} stops={stops} onSwap={() => select(reversed)} onPick={setPicking} />
         <View style={{ height: CARD_GAP }} />
         {/* 카드 버튼은 기준 시각만 갱신한다. 당겨서 새로고침 스피너는 띄우지 않는다 */}
-        <NextBusCard next={next} onRefresh={refreshShuttleClock} />
-        {transfers ? (
+        <NextBusCard next={next} isReference={isReference} onRefresh={refreshShuttleClock} />
+        {transfers && (!isReference || transfers.length > 0) ? (
           <>
             <View style={{ height: spacing.xl }} />
             <TransferCard school={stops.main_campus?.name ?? ''} connections={transfers} />
           </>
         ) : null}
-        <View style={{ height: 28 }} />
-        <TimetableSection
-          key={direction} // 방면이 바뀌면 지난 시간 펼침도 처음(접힘)으로
-          now={now}
-          dayType={dayTypeOf(now)}
-          needsReview={needsReview}
-          cards={[
-            { title: routeTitle(direction, stops), timetable },
-            { title: routeTitle(reversed, stops), timetable: reversedTimetable },
-          ]}
-        />
+        {next.status !== 'unavailable' ? (
+          <>
+            <View style={{ height: 28 }} />
+            <TimetableSection
+              key={direction} // 방면이 바뀌면 지난 시간 펼침도 처음(접힘)으로
+              now={now}
+              dayType={dayTypeOf(now)}
+              isReference={isReference}
+              needsReview={needsReview}
+              cards={[
+                { title: routeTitle(direction, stops), timetable },
+                { title: routeTitle(reversed, stops), timetable: reversedTimetable },
+              ]}
+            />
+          </>
+        ) : null}
       </GradientScrollView>
       <StopPickerSheet
         visible={picking !== null}

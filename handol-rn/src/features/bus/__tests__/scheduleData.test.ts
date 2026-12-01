@@ -68,6 +68,7 @@ describe('내장 시간표', () => {
 describe('buildBoard (내장 시간표)', () => {
   it('평일 08:55 학교 → 정왕역: 09:00 이 다음 출발', () => {
     const b = buildBoard(null, 'schoolToJeongwang', kst(2026, 11, 24, 8, 55));
+    expect(b.isReference).toBe(true);
     expect(b.next).toMatchObject({ status: 'upcoming', remainMinutes: 5, departureMinutes: 540 });
     expect(b.transfers).toBeNull();
     expect(b.upcoming[0].start).toBe(540);
@@ -82,7 +83,18 @@ describe('buildBoard (내장 시간표)', () => {
     expect(b.next.status).toBe('closed');
   });
   it('timetableOf 는 공휴일에 내장 노선1 을 돌려주지 않는다', () => {
-    expect(timetableOf(null, 'schoolToJeongwang', kst(2026, 3, 2, 10))).toBeNull();
+    expect(timetableOf(null, 'schoolToJeongwang', kst(2026, 10, 5, 10))).toBeNull();
+  });
+  it.each([kst(2026, 8, 31), kst(2026, 12, 23)])('내장 시간표 유효기간 밖에서는 출발을 안내하지 않는다', (now) => {
+    const b = buildBoard(null, 'jeongwangToCampus2', now);
+    expect(b).toMatchObject({
+      isReference: false,
+      timetable: null,
+      reversedTimetable: null,
+      next: { status: 'unavailable' },
+      upcoming: [],
+      transfers: null,
+    });
   });
   it('정류장 상수', () => {
     expect(BUILTIN_STOPS.main_campus.name).toBe('한국공학대 정문');
