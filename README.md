@@ -1,10 +1,14 @@
 # Sandori (한돌이)
 
 **한국공학대학교 학생들을 위한 캠퍼스 생활 정보 앱**
- 
+
+## React Native 앱 실행
+
+기기나 에뮬레이터에 개발 빌드를 설치한 뒤 [`handol-rn/`](handol-rn/)에서 `npm ci`와 `npm start -- --dev-client`를 실행하세요. [React Native 이식 가이드](handol-rn/MIGRATION_GUIDE.md)
+
 ---
 
-## 🛠️ 개발 아키텍처
+## 🛠️ Flutter 개발 아키텍처
 
 ### 아키텍처: Feature-First + 3-Layer
 
@@ -323,7 +327,7 @@ dev_dependencies:
 
 ---
 
-## 🚀 설치 & 실행
+## 🚀 Flutter 설치 & 실행
 
 ```bash
 # 저장소 클론
