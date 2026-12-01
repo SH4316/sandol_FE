@@ -17,7 +17,9 @@ import {
   TOAST_LONG_MS,
 } from '@/design-system';
 import { useAuth } from '@/core/auth/AuthProvider';
-import { AuthReauthenticationRequiredError } from '@/core/auth/authRepository';
+import { AccountDeletionUnconfirmedError, AuthReauthenticationRequiredError } from '@/core/auth/authRepository';
+import { env } from '@/core/env';
+import { openExternalLink } from '@/core/utils/externalLink';
 import { useResetTo } from '@/features/auth/navigation';
 import { BlockingOverlay, ConfirmDialog } from '../components/ConfirmDialog';
 import { WithdrawActions } from '../components/WithdrawActions';
@@ -39,7 +41,8 @@ export default function WithdrawConfirmScreen() {
   const insets = useSafeAreaInsets();
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<'retry' | 'instructions' | null>(null);
+  const showInstructions = failure === 'instructions';
   const deleting = useRef(false);
   const resetTo = useResetTo();
 
@@ -56,7 +59,7 @@ export default function WithdrawConfirmScreen() {
         showToast('다시 로그인한 뒤 마이페이지에서 회원 탈퇴를 진행해 주세요.', TOAST_LONG_MS);
         resetTo('login');
       } else {
-        setFailed(true);
+        setFailure(error instanceof AccountDeletionUnconfirmedError ? 'instructions' : 'retry');
       }
     } finally {
       deleting.current = false;
@@ -87,14 +90,19 @@ export default function WithdrawConfirmScreen() {
         </View>
       </GradientScrollView>
       <ConfirmDialog
-        visible={failed}
+        visible={failure !== null}
         icon="error"
-        title="탈퇴 실패"
-        message={'계정 삭제 요청이 실패했습니다.\n잠시 후 다시 시도하거나 관리자에게 문의해 주세요.'}
-        confirmLabel="확인"
-        showCancel={false}
-        onConfirm={() => setFailed(false)}
-        onCancel={() => setFailed(false)}
+        title={showInstructions ? '계정 삭제 안내' : '탈퇴 실패'}
+        message={showInstructions
+          ? '앱에서 탈퇴 처리를 확인하지 못했습니다.\n삭제 안내에 따라 이메일로 요청해 주세요.'
+          : '계정 삭제 요청이 실패했습니다.\n잠시 후 다시 시도하거나 관리자에게 문의해 주세요.'}
+        confirmLabel={showInstructions ? '삭제 안내 보기' : '확인'}
+        showCancel={showInstructions}
+        onConfirm={() => {
+          setFailure(null);
+          if (showInstructions) void openExternalLink(env.accountDeletionUrl);
+        }}
+        onCancel={() => setFailure(null)}
       />
       <BlockingOverlay visible={busy} />
     </View>

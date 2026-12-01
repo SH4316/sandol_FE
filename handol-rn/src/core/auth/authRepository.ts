@@ -34,6 +34,13 @@ export class AuthReauthenticationRequiredError extends Error {
   }
 }
 
+export class AccountDeletionUnconfirmedError extends Error {
+  constructor(readonly status: number) {
+    super(`계정 삭제 결과를 확인할 수 없습니다 (HTTP ${status})`);
+    this.name = 'AccountDeletionUnconfirmedError';
+  }
+}
+
 export type LoginOptions = { useKakao?: boolean; signUp?: boolean; rememberMe?: boolean };
 
 /** offline_access: 리프레시 토큰이 SSO 유휴(30분)가 아니라 오프라인 유휴(30일)를 따른다 */
@@ -189,15 +196,20 @@ export class AuthRepository {
     if (!isAccessTokenValid(session)) {
       throw new Error('로그인 세션을 갱신하지 못해 탈퇴를 진행할 수 없습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.');
     }
-    const res = await fetch(`${this.issuer}/account`, {
+    const accountUrl = `${this.issuer}/account`;
+    const res = await fetch(accountUrl, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${session.accessToken}` },
     });
+    const redirected = res.redirected || Boolean(res.url && res.url !== accountUrl);
+    if (redirected || res.status === 404 || res.status === 405 || (res.ok && res.status !== 204)) {
+      throw new AccountDeletionUnconfirmedError(res.status);
+    }
     if (res.status === 401) {
       await this.endAccountSession();
       throw new AuthReauthenticationRequiredError();
     }
-    if (!res.ok) throw new Error(`계정 삭제 실패 (HTTP ${res.status})`);
+    if (res.status !== 204) throw new Error(`계정 삭제 실패 (HTTP ${res.status})`);
     await this.endAccountSession();
   }
 

@@ -1,11 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { refreshAsync } from 'expo-auth-session';
-import { Text } from 'react-native';
+import { Linking, Text } from 'react-native';
 import { AuthProvider, useAuth } from '@/core/auth/AuthProvider';
 import type { AuthSession } from '@/core/auth/session';
 import { TokenStorage } from '@/core/auth/tokenStorage';
 import { env } from '@/core/env';
-import { keepAll } from '@/core/utils/keepAll';
+import { breakHangul, keepAll } from '@/core/utils/keepAll';
 import { getToast, hideToast } from '@/design-system/components/toast';
 import WithdrawConfirmScreen from '../screens/WithdrawConfirmScreen';
 
@@ -75,7 +75,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  fetchMock.mockRestore();
+  jest.restoreAllMocks();
   const toast = getToast();
   if (toast) hideToast(toast.id);
 });
@@ -118,6 +118,43 @@ test('confirms withdrawal after Keycloak accepts the authenticated DELETE', asyn
   expect(screen.getByText('signedOut')).toBeTruthy();
   expect(mockReset).toHaveBeenCalledWith(expect.objectContaining({ routes: [expect.objectContaining({ name: 'login' })] }));
   expect(await storage.read()).toBeNull();
+});
+
+test.each([404, 405])('offers the official email instructions when DELETE returns %s', async (status) => {
+  const openUrl = jest.spyOn(Linking, 'openURL').mockClear().mockResolvedValue(undefined);
+  fetchMock.mockResolvedValue(new Response(null, { status }));
+  await openWithdrawal(validSession);
+  await fireEvent.press(screen.getByRole('button', { name: DELETE_LABEL }));
+
+  expect(screen.getByText(keepAll('계정 삭제 안내'))).toBeOnTheScreen();
+  expect(openUrl).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByText(breakHangul('취소')));
+  expect(screen.queryByText(keepAll('계정 삭제 안내'))).toBeNull();
+  expect(openUrl).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getByRole('button', { name: DELETE_LABEL }));
+  await fireEvent.press(screen.getByText(breakHangul('삭제 안내 보기')));
+  expect(openUrl).toHaveBeenCalledWith(env.accountDeletionUrl);
+  expect(screen.getByText('signedIn')).toBeOnTheScreen();
+  expect(getToast()).toBeNull();
+  expect(mockReset).not.toHaveBeenCalled();
+  expect(await storage.read()).toEqual(validSession);
+  expect(await storage.readForceLogin()).toBe(false);
+});
+
+test.each([
+  ['HTML page', new Response('<html>Log in</html>', { status: 200, headers: { 'Content-Type': 'text/html' } })],
+  ['redirected response', Object.defineProperty(new Response(null, { status: 204 }), 'url', { value: 'https://example.com/login' })],
+] as const)('leaves the session intact when the request returns a %s', async (_, response) => {
+  fetchMock.mockResolvedValue(response);
+  await openWithdrawal(validSession);
+  await fireEvent.press(screen.getByRole('button', { name: DELETE_LABEL }));
+
+  expect(screen.getByText(keepAll('계정 삭제 안내'))).toBeOnTheScreen();
+  expect(getToast()).toBeNull();
+  expect(mockReset).not.toHaveBeenCalled();
+  expect(await storage.read()).toEqual(validSession);
+  expect(await storage.readForceLogin()).toBe(false);
 });
 
 test.each([['refresh outage', expiredSession], ['DELETE failure', validSession]] as const)(
