@@ -1,7 +1,7 @@
 import { api } from '@/core/api/client';
 import { keyOf, type Notice } from './model';
 
-const PAGE_SIZE = 10;
+export const NOTICE_PAGE_SIZE = 10;
 
 interface NoticeItemDto {
   id: number;
@@ -43,13 +43,10 @@ export function toNotice(d: NoticeItemDto): Notice {
 
 export async function fetchNoticePage(isDormitory: boolean, page: number): Promise<NoticePage> {
   const path = isDormitory ? '/notice-notification/dormitory-notice' : '/notice-notification/notice';
-  const res = await api.get<PaginatedNoticeDto>(path, { query: { page, size: PAGE_SIZE } });
+  const res = await api.get<PaginatedNoticeDto>(path, { query: { page, size: NOTICE_PAGE_SIZE } });
   return { items: res.items.map(toNotice), total: res.total, page };
 }
 
 export function rememberNotices(items: Notice[]): void {
   for (const n of items) noticeCache.set(n.id > 0 ? String(n.id) : n.url, n);
 }
-
-/** 서버가 센 한 페이지 크기. 이만큼 받았으면 다음 페이지가 있다고 본다. */
-export const NOTICE_PAGE_SIZE = PAGE_SIZE;

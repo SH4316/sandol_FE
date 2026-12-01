@@ -79,15 +79,15 @@ export function FilterChips({ selected, onSelect }: { selected: NoticeFilter; on
 }
 
 /** '최신 공지  총 N건' 과 오른쪽 '최신순' 표시 (Figma Frame 2147235230). API 가 최신순만 줘서 누를 수 없다. */
-export function SummaryRow({ total }: { total: number }) {
+export function SummaryRow({ total, isPartial }: { total: number; isPartial: boolean }) {
   return (
     <View style={styles.summary}>
       <View style={styles.summaryTitle}>
         <HText variant="headline" weight="bold">
           최신 공지
         </HText>
-        <HText variant="caption" tone="muted">
-          {`총 ${total}건`}
+        <HText variant="caption" tone="muted" accessibilityLiveRegion="polite">
+          {isPartial ? `불러온 공지 중 ${total}건` : `총 ${total}건`}
         </HText>
       </View>
       <View style={styles.sort}>

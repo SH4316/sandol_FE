@@ -1,7 +1,7 @@
 import { useInfiniteQuery, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { fetchNoticePage, NOTICE_PAGE_SIZE, rememberNotices, type NoticePage } from './api';
 
-const noticeListKey = (isDormitory: boolean) => ['notice', 'list', isDormitory] as const;
+export const noticeListKey = (isDormitory: boolean) => ['notice', 'list', isDormitory] as const;
 
 /** 일반 공지 / 생활관 공지 (같은 로직이라 isDormitory 로 나눈다) */
 export function useNoticeList(isDormitory: boolean) {
@@ -13,7 +13,7 @@ export function useNoticeList(isDormitory: boolean) {
       rememberNotices(page.items);
       return page;
     },
-    getNextPageParam: (last) => (last.items.length >= NOTICE_PAGE_SIZE ? last.page + 1 : undefined),
+    getNextPageParam: (last) => (last.page * NOTICE_PAGE_SIZE < last.total ? last.page + 1 : undefined),
   });
 }
 
