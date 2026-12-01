@@ -40,6 +40,7 @@ export function ClassroomTimeRangePicker({ onPreview }: Props) {
       <RangeSlider
         count={ticks.length}
         value={dragging ?? committed}
+        formatValue={(index) => hourLabel(ticks[index])}
         onChange={(v) => {
           setDragging(v);
           onPreview?.({ ...query, startMinutes: ticks[v.start], endMinutes: ticks[v.end] });

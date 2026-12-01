@@ -11,6 +11,16 @@ const TRACK_HEIGHT = 12;
 const OVERLAY_RADIUS = 20;
 /** 가로로 이만큼 움직여야 슬라이더가 잡는다. 세로로 먼저 움직이면 부모 스크롤에 양보한다 */
 const DRAG_SLOP = 10;
+const THUMBS = [
+  { key: 'start', label: '조회 시작 시간' },
+  { key: 'end', label: '조회 종료 시간' },
+] as const;
+const ADJUST_ACTIONS = [
+  { name: 'increment', label: '시간 늦추기' },
+  { name: 'decrement', label: '시간 앞당기기' },
+];
+
+type Thumb = (typeof THUMBS)[number]['key'];
 
 export interface RangeValue {
   start: number;
@@ -21,6 +31,7 @@ interface Props {
   /** 디텐트(칸) 수. 값은 0 .. count-1 의 정수 */
   count: number;
   value: RangeValue;
+  formatValue: (index: number) => string;
   /** 드래그 중 값이 바뀔 때 */
   onChange: (v: RangeValue) => void;
   /** 손을 뗄 때 */
@@ -39,12 +50,12 @@ export function indexAt(x: number, width: number, count: number): number {
  * 이산 두 손잡이 슬라이더 (Flutter RangeSlider + divisions). 트랙을 누르면 가까운 손잡이가 그 칸으로 옮겨 확정되고,
  * 가로로 끌면 손잡이를 움직인다. 칸이 바뀔 때마다 선택 햅틱. 두 손잡이가 겹치는 이동은 받지 않는다.
  */
-export function RangeSlider({ count, value, onChange, onChangeEnd }: Props) {
+export function RangeSlider({ count, value, formatValue, onChange, onChangeEnd }: Props) {
   const [width, setWidth] = useState(0);
   /** 잡고 있는 손잡이 (뒤에 원을 그린다) */
-  const [held, setHeld] = useState<'start' | 'end' | null>(null);
+  const [held, setHeld] = useState<Thumb | null>(null);
   const live = useRef({ count, value, width, onChange, onChangeEnd });
-  const drag = useRef<{ thumb: 'start' | 'end'; cur: RangeValue } | null>(null);
+  const drag = useRef<{ thumb: Thumb; cur: RangeValue } | null>(null);
   useLayoutEffect(() => {
     live.current = { count, value, width, onChange, onChangeEnd };
   });
@@ -96,6 +107,21 @@ export function RangeSlider({ count, value, onChange, onChangeEnd }: Props) {
     return Gesture.Race(pan, tap);
   }, []);
 
+  const adjustThumb = (thumb: Thumb, action: string) => {
+    const step = action === 'increment' ? 1 : action === 'decrement' ? -1 : 0;
+    if (step === 0 || drag.current) return;
+    const current = live.current;
+    const index = current.value[thumb] + step;
+    const min = thumb === 'start' ? 0 : current.value.start + 1;
+    const max = thumb === 'start' ? current.value.end - 1 : current.count - 1;
+    if (index < min || index > max) return;
+
+    // Keep back-to-back accessibility actions relative to the latest committed tick.
+    current.value = { ...current.value, [thumb]: index };
+    hapticSelection();
+    current.onChangeEnd(current.value);
+  };
+
   const span = Math.max(width - THUMB_RADIUS * 2, 0);
   const xOf = (i: number): number => THUMB_RADIUS + (count > 1 ? (i / (count - 1)) * span : 0);
   const heldX = held ? xOf(held === 'start' ? value.start : value.end) : 0;
@@ -105,15 +131,23 @@ export function RangeSlider({ count, value, onChange, onChangeEnd }: Props) {
       <View
         style={styles.root}
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        accessibilityRole="adjustable"
-        accessibilityLabel="조회 시간 구간"
       >
-        <View pointerEvents="none" style={styles.fill}>
-          <View style={[styles.track, { left: THUMB_RADIUS, right: THUMB_RADIUS }]} />
-          <View style={[styles.active, { left: xOf(value.start), width: xOf(value.end) - xOf(value.start) }]} />
-          {held ? <View style={[styles.overlay, { left: heldX - OVERLAY_RADIUS }]} /> : null}
-          <View style={[styles.thumb, { left: xOf(value.start) - THUMB_RADIUS }]} />
-          <View style={[styles.thumb, { left: xOf(value.end) - THUMB_RADIUS }]} />
+        <View pointerEvents="box-none" style={styles.fill}>
+          <View pointerEvents="none" style={[styles.track, { left: THUMB_RADIUS, right: THUMB_RADIUS }]} />
+          <View pointerEvents="none" style={[styles.active, { left: xOf(value.start), width: xOf(value.end) - xOf(value.start) }]} />
+          {held ? <View pointerEvents="none" style={[styles.overlay, { left: heldX - OVERLAY_RADIUS }]} /> : null}
+          {THUMBS.map(({ key, label }) => (
+            <View
+              key={key}
+              accessible
+              accessibilityRole="adjustable"
+              accessibilityLabel={label}
+              accessibilityValue={{ text: formatValue(value[key]) }}
+              accessibilityActions={ADJUST_ACTIONS}
+              onAccessibilityAction={({ nativeEvent: { actionName } }) => adjustThumb(key, actionName)}
+              style={[styles.thumb, { left: xOf(value[key]) - THUMB_RADIUS }]}
+            />
+          ))}
         </View>
       </View>
     </GestureDetector>
