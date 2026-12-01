@@ -21,6 +21,7 @@ export function NoticeList({
   loadMoreError = false,
   onRefresh,
   isRefreshing = false,
+  refreshError = false,
   emptyText = '공지사항이 없습니다.',
 }: {
   items: Notice[];
@@ -32,6 +33,7 @@ export function NoticeList({
   loadMoreError?: boolean;
   onRefresh?: () => void;
   isRefreshing?: boolean;
+  refreshError?: boolean;
   emptyText?: string | null;
 }) {
   const bookmarks = useBookmarks();
@@ -46,7 +48,19 @@ export function NoticeList({
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
       ItemSeparatorComponent={Gap}
-      ListHeaderComponent={<SummaryRow total={total} isPartial={isPartial} />}
+      ListHeaderComponent={
+        <View>
+          <SummaryRow total={total} isPartial={isPartial} />
+          {refreshError && !isRefreshing && (
+            <View style={styles.more}>
+              <HText variant="caption" tone="muted" accessibilityLiveRegion="polite" style={styles.moreError}>
+                공지 목록을 새로고침하지 못했습니다.
+              </HText>
+              <HandolButton label="새로고침 다시 시도" onPress={onRefresh} variant="outlined" height={48} style={styles.moreButton} />
+            </View>
+          )}
+        </View>
+      }
       ListEmptyComponent={
         emptyText ? (
           <HText variant="caption" tone="muted" style={styles.empty}>

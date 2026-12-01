@@ -62,9 +62,8 @@ function ListTab({ filter, query }: { filter: NoticeFilter; query: string }) {
       onLoadMore={showLoadMore ? loadMore : undefined}
       loadMoreError={list.isFetchNextPageError}
       isRefreshing={list.isRefetching}
-      onRefresh={() => {
-        if (list.fetchStatus === 'idle') void refreshNoticeFirstPage(client, isDormitory);
-      }}
+      refreshError={list.isRefetchError}
+      onRefresh={() => void refreshNoticeFirstPage(client, isDormitory)}
     />
   );
 }

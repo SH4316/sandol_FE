@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { RefreshControl } from 'react-native';
 import { api } from '@/core/api/client';
 import NoticeScreen from '../screens/NoticeScreen';
 import { toggleBookmark } from '../storage';
@@ -38,6 +39,10 @@ async function renderNotice() {
 
 const search = (query: string) => fireEvent.changeText(screen.getByLabelText('공지 검색'), query);
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+const refresh = () => act(() => {
+  const control = RefreshControl as typeof RefreshControl & { latestRef: RefreshControl };
+  control.latestRef.props.onRefresh?.();
+});
 
 beforeEach(() => mockGet.mockReset());
 
@@ -56,6 +61,7 @@ it('can search past multiple empty result pages and stops at a full final page',
   await waitFor(() => expect(mockGet).toHaveBeenNthCalledWith(2, generalPath, { query: { page: 2, size: 10 } }));
   const loading = await screen.findByRole('button', { name: '이전 공지 불러오는 중', busy: true, disabled: true });
   await fireEvent.press(loading);
+  await refresh();
   expect(mockGet).toHaveBeenCalledTimes(2);
   await act(() => { resolveSecondPage(page(2, 30)); });
   await screen.findByRole('button', { name: more, disabled: false });
@@ -90,6 +96,37 @@ it('uses the shared general pages for category filters and retries failed pages 
   expect(await screen.findByLabelText('장학 신청')).toBeOnTheScreen();
   expect(screen.getByText('총 2건', textOptions)).toBeOnTheScreen();
   expect(mockGet).toHaveBeenNthCalledWith(3, generalPath, { query: { page: 2, size: 10 } });
+});
+
+it('keeps older search results during a failed refresh and restarts at page one on success', async () => {
+  let rejectRefresh!: (reason: Error) => void;
+  const pendingRefresh = new Promise<ReturnType<typeof page>>((_, reject) => { rejectRefresh = reject; });
+  mockGet.mockResolvedValueOnce(page(1, 21)).mockResolvedValueOnce(page(2, 21, '도서관 휴관'))
+    .mockReturnValueOnce(pendingRefresh).mockResolvedValueOnce(page(1, 21, '도서관 개관'));
+  await renderNotice();
+  await screen.findByText('총 21건', textOptions);
+  await search('도서관');
+  await press(more);
+  await screen.findByLabelText('도서관 휴관');
+
+  await refresh();
+  const blockedMore = await screen.findByRole('button', { name: more, disabled: true });
+  expect(screen.getByLabelText('도서관 휴관')).toBeOnTheScreen();
+  await refresh();
+  await fireEvent.press(blockedMore);
+  expect(mockGet).toHaveBeenCalledTimes(3);
+
+  await act(() => { rejectRefresh(new Error('offline')); });
+  await screen.findByText('공지 목록을 새로고침하지 못했습니다.', textOptions);
+  expect(screen.getByLabelText('도서관 휴관')).toBeOnTheScreen();
+  expect(screen.getByText('불러온 공지 중 1건', textOptions)).toBeOnTheScreen();
+
+  await press('새로고침 다시 시도');
+  expect(await screen.findByLabelText('도서관 개관')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('도서관 휴관')).toBeNull();
+  expect(screen.queryByRole('button', { name: '새로고침 다시 시도' })).toBeNull();
+  expect(mockGet).toHaveBeenCalledTimes(4);
+  expect(mockGet).toHaveBeenNthCalledWith(4, generalPath, { query: { page: 1, size: 10 } });
 });
 
 it('searches dormitory pages separately and searches saved notices locally', async () => {
