@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AppTopBar, colors, GradientScrollView, HandolSection, Icon, metrics, spacing } from '@/design-system';
 import { useRefreshUserLocation } from '@/core/location/userLocation';
 import { BusTimeCard } from '@/features/bus/components/BusTimeCard';
-import { refreshShuttleClock } from '@/features/bus/store';
+import { refreshShuttleSchedule } from '@/features/bus/hooks';
 import { BuildingSortButton } from '@/features/empty_class/components/BuildingSortButton';
 import { EmptyClassTimelineCard } from '@/features/empty_class/components/EmptyClassTimelineCard';
 import { requestEmptyClassFocus } from '@/features/empty_class/focus';
@@ -33,9 +33,11 @@ export default function HomeScreen() {
   const handleRefresh = async () => {
     setIsRefreshing(true);
     classroomQueryActions.syncToNow();
-    refreshShuttleClock();
     void refreshLocation();
-    await Promise.allSettled(HOME_QUERY_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    await Promise.allSettled([
+      refreshShuttleSchedule(queryClient),
+      ...HOME_QUERY_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+    ]);
     setIsRefreshing(false);
   };
 

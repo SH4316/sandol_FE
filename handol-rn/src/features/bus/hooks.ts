@@ -1,17 +1,46 @@
-import { useMemo } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
+import { queryOptions, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useUserLocation } from '@/core/location/userLocation';
 import { isoDate } from '@/core/utils/dateFormatter';
+import { koreaNow } from '@/core/utils/koreaTime';
 import { buildBoard, type ShuttleBoard } from './board';
 import { reversedDirection, type ShuttleDirection, type ShuttleStops } from './model';
 import { nearestShuttleDirection } from './nearestOrigin';
 import { fetchRemoteSchedule, readScheduleCache, usableOn } from './remoteSource';
 import type { RemoteSchedule } from './remoteSchedule';
 import { BUILTIN_STOPS } from './scheduleData';
-import { chooseDirection, useChosenDirection, useShuttleClockMinute } from './store';
+import { chooseDirection, refreshShuttleClock, useChosenDirection, useShuttleClockMinute } from './store';
 
 const SCHEDULE_STALE_MS = 5 * 60_000;
-const SCHEDULE_CACHE_QUERY_KEY = ['bus', 'timetable-cache'] as const;
+
+const scheduleCacheOptions = queryOptions({
+  queryKey: ['bus', 'timetable-cache'] as const,
+  queryFn: readScheduleCache,
+  staleTime: Infinity,
+  networkMode: 'always',
+});
+
+function scheduleOptions(queryClient: QueryClient, todayIso: string) {
+  return queryOptions({
+    queryKey: ['bus', 'timetable', todayIso],
+    queryFn: async ({ signal }) => {
+      const latest = queryClient.getQueryData(scheduleCacheOptions.queryKey) ?? null;
+      const remote = await fetchRemoteSchedule(todayIso, latest, signal);
+      if (remote && !signal.aborted) queryClient.setQueryData(scheduleCacheOptions.queryKey, remote);
+      return remote;
+    },
+    staleTime: SCHEDULE_STALE_MS,
+    retry: false,
+    networkMode: 'always',
+  });
+}
+
+/** 새로고침은 기준 시각을 맞추고 오늘 서버 시간표를 다시 확인한다. */
+export async function refreshShuttleSchedule(queryClient: QueryClient): Promise<void> {
+  refreshShuttleClock();
+  await queryClient.ensureQueryData(scheduleCacheOptions);
+  await queryClient.prefetchQuery({ ...scheduleOptions(queryClient, isoDate(koreaNow())), staleTime: 0 });
+}
 
 /** 기준 시각 + 서버 시간표(없으면 null → 내장) + 정류장. 대체 순서: 서버 → 기기 캐시 → 내장 */
 export function useShuttleSchedule() {
@@ -20,30 +49,15 @@ export function useShuttleSchedule() {
   const now = useMemo(() => new Date(minute), [minute]); // KST 벽시계 (getUTC*)
   const todayIso = isoDate(now);
 
-  const cacheQuery = useQuery({
-    queryKey: SCHEDULE_CACHE_QUERY_KEY,
-    queryFn: readScheduleCache,
-    staleTime: Infinity,
-    networkMode: 'always',
-  });
+  const cacheQuery = useQuery(scheduleCacheOptions);
   const cached = cacheQuery.data ?? null;
-  const remoteQuery = useQuery({
-    queryKey: ['bus', 'timetable', todayIso],
-    queryFn: async ({ signal }) => {
-      const latest = queryClient.getQueryData<RemoteSchedule | null>(SCHEDULE_CACHE_QUERY_KEY) ?? null;
-      const remote = await fetchRemoteSchedule(todayIso, latest, signal);
-      if (remote && !signal.aborted) queryClient.setQueryData(SCHEDULE_CACHE_QUERY_KEY, remote);
-      return remote;
-    },
-    enabled: cacheQuery.isFetched,
-    staleTime: SCHEDULE_STALE_MS,
-    retry: false,
-  });
-
-  const schedule: RemoteSchedule | null =
-    remoteQuery.data ?? (cached && usableOn(cached, todayIso, now) ? cached : null);
+  const remoteQuery = useQuery({ ...scheduleOptions(queryClient, todayIso), enabled: cacheQuery.isFetched });
+  const fallback = cached && usableOn(cached, todayIso, now) ? cached : null;
+  const schedule: RemoteSchedule | null = remoteQuery.data ?? fallback;
+  const isCached = remoteQuery.data == null && fallback !== null;
   const stops: ShuttleStops = useMemo(() => ({ ...BUILTIN_STOPS, ...schedule?.stops }), [schedule]);
-  return { now, schedule, stops };
+  const refresh = useCallback(() => refreshShuttleSchedule(queryClient), [queryClient]);
+  return { now, schedule, isCached, stops, refresh };
 }
 
 /**
@@ -65,9 +79,10 @@ export function useShuttleBoard(direction: ShuttleDirection): ShuttleBoard & {
   stops: ShuttleStops;
   needsReview: boolean;
   reversed: ShuttleDirection;
+  refresh: () => Promise<void>;
 } {
-  const { now, schedule, stops } = useShuttleSchedule();
-  const board = useMemo(() => buildBoard(schedule, direction, now), [schedule, direction, now]);
+  const { now, schedule, isCached, stops, refresh } = useShuttleSchedule();
+  const board = useMemo(() => buildBoard(schedule, direction, now, isCached), [schedule, direction, now, isCached]);
   return {
     ...board,
     now,
@@ -75,5 +90,6 @@ export function useShuttleBoard(direction: ShuttleDirection): ShuttleBoard & {
     stops,
     needsReview: schedule?.needsReview ?? false,
     reversed: reversedDirection(direction),
+    refresh,
   };
 }

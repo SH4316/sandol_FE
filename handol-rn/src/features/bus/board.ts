@@ -12,7 +12,7 @@ export function timetableOf(schedule: RemoteSchedule | null, direction: ShuttleD
 }
 
 export interface ShuttleBoard {
-  /** 내장 시간표 또는 이전 날짜의 서버 시간표를 사용하는지 */
+  /** 내장 시간표 또는 서버에서 다시 확인하지 못한 캐시를 사용하는지 */
   isReference: boolean;
   timetable: ShuttleTimetable | null;
   /** 반대 방향 시간표 (시간표 화면 두 번째 카드) */
@@ -24,7 +24,7 @@ export interface ShuttleBoard {
 }
 
 /** 홈 카드와 셔틀 화면이 함께 쓰는 한 방향의 계산 결과 */
-export function buildBoard(schedule: RemoteSchedule | null, direction: ShuttleDirection, now: Date): ShuttleBoard {
+export function buildBoard(schedule: RemoteSchedule | null, direction: ShuttleDirection, now: Date, isCached = false): ShuttleBoard {
   if (!schedule && !hasBuiltinTimetable(now)) {
     return {
       isReference: false,
@@ -45,7 +45,7 @@ export function buildBoard(schedule: RemoteSchedule | null, direction: ShuttleDi
   const transfers = legs
     ? computeConnections(timetableOf(schedule, legs[0], now), timetableOf(schedule, legs[1], now), nowMinutes)
     : null;
-  const isReference = !schedule || schedule.date !== isoDate(now);
+  const isReference = isCached || !schedule || schedule.date !== isoDate(now);
   const next = withTransfer(calculateNextShuttle(timetable, nowMinutes), transfers);
   if (isReference && (next.status === 'notOperating' || next.status === 'closed')) {
     next.statusLabel = '다음 출발 정보 없음';

@@ -11,10 +11,8 @@ import { TimetableSection } from '../components/TimetableSection';
 import { TransferCard } from '../components/TransferCard';
 import { useShuttleBoard, useShuttleDirection } from '../hooks';
 import { dayTypeOf } from '../scheduleData';
-import { refreshShuttleClock } from '../store';
 import { routeTitle } from '../timetableView';
 
-const REFRESH_DELAY_MS = 300;
 /** 출발 · 도착 카드 → 다음 버스 카드 간격 (Figma 2:4744 아래 232 → 2:4777 259) */
 const CARD_GAP = 27;
 
@@ -40,12 +38,14 @@ export default function BusScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** 당겨서 새로고침. 기준 시각을 갱신하면 다음 버스 · 시간표 · 마지막 업데이트가 함께 다시 계산된다 */
+  /** 당겨서 새로고침. 서버 시간표 확인을 기다린다. */
   const refresh = async () => {
-    refreshShuttleClock();
     setRefreshing(true);
-    await new Promise((r) => setTimeout(r, REFRESH_DELAY_MS));
-    setRefreshing(false);
+    try {
+      await board.refresh();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   return (
@@ -70,8 +70,7 @@ export default function BusScreen() {
       >
         <RouteCard direction={direction} stops={stops} onSwap={() => select(reversed)} onPick={setPicking} />
         <View style={{ height: CARD_GAP }} />
-        {/* 카드 버튼은 기준 시각만 갱신한다. 당겨서 새로고침 스피너는 띄우지 않는다 */}
-        <NextBusCard next={next} isReference={isReference} onRefresh={refreshShuttleClock} />
+        <NextBusCard next={next} isReference={isReference} onRefresh={() => void board.refresh()} />
         {transfers && (!isReference || transfers.length > 0) ? (
           <>
             <View style={{ height: spacing.xl }} />
