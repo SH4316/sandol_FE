@@ -17,7 +17,7 @@ type AuthContextValue = {
   /** 성공 true, 취소 · 실패 false */
   login: (opts?: LoginOptions) => Promise<boolean>;
   logout: () => Promise<void>;
-  /** 서버 삭제 실패 시 예외가 그대로 올라온다 */
+  /** 인증이 필요하거나 서버 삭제가 실패하면 예외가 올라온다 */
   deleteAccount: () => Promise<void>;
   /** "로그인 없이 둘러보기" */
   continueAsGuest: () => Promise<void>;
@@ -99,10 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     apply(null);
   }, [apply]);
 
-  const deleteAccount = useCallback(async () => {
-    await authRepository.deleteAccount();
-    apply(null);
-  }, [apply]);
+  const deleteAccount = useCallback(() => authRepository.deleteAccount(), []);
 
   const continueAsGuest = useCallback(() => guestAccess.start(), []);
 

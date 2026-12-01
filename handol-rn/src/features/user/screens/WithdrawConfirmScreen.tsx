@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,7 @@ import {
   TOAST_LONG_MS,
 } from '@/design-system';
 import { useAuth } from '@/core/auth/AuthProvider';
+import { AuthReauthenticationRequiredError } from '@/core/auth/authRepository';
 import { useResetTo } from '@/features/auth/navigation';
 import { BlockingOverlay, ConfirmDialog } from '../components/ConfirmDialog';
 import { WithdrawActions } from '../components/WithdrawActions';
@@ -39,17 +40,26 @@ export default function WithdrawConfirmScreen() {
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const deleting = useRef(false);
   const resetTo = useResetTo();
 
   const handleDelete = async () => {
+    if (deleting.current) return;
+    deleting.current = true;
     setBusy(true);
     try {
       await deleteAccount();
       showToast('회원 탈퇴가 완료되었습니다', TOAST_LONG_MS);
       resetTo('login');
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      if (error instanceof AuthReauthenticationRequiredError) {
+        showToast('다시 로그인한 뒤 마이페이지에서 회원 탈퇴를 진행해 주세요.', TOAST_LONG_MS);
+        resetTo('login');
+      } else {
+        setFailed(true);
+      }
     } finally {
+      deleting.current = false;
       setBusy(false);
     }
   };

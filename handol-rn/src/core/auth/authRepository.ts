@@ -27,6 +27,13 @@ export class AuthRefreshUnavailableError extends Error {
   }
 }
 
+export class AuthReauthenticationRequiredError extends Error {
+  constructor() {
+    super('계정을 삭제하려면 다시 로그인해야 합니다');
+    this.name = 'AuthReauthenticationRequiredError';
+  }
+}
+
 export type LoginOptions = { useKakao?: boolean; signUp?: boolean; rememberMe?: boolean };
 
 /** offline_access: 리프레시 토큰이 SSO 유휴(30분)가 아니라 오프라인 유휴(30일)를 따른다 */
@@ -170,16 +177,14 @@ export class AuthRepository {
     WebBrowser.coolDownAsync().catch(() => undefined);
   }
 
-  /** Keycloak 계정 영구 삭제. 서버 삭제가 실패하면 로컬 세션은 유지한 채 예외 */
+  /** Keycloak 계정 영구 삭제. 인증이 만료되면 세션을 지우고 재로그인을 요청한다 */
   async deleteAccount(): Promise<void> {
     this.retryNotBefore = null;
     const session = await this.restoreSession();
     this.generation++;
     if (!session) {
-      await this.storage.writeForceLogin(true);
-      await this.storage.clear();
-      this.generation++;
-      return;
+      await this.endAccountSession();
+      throw new AuthReauthenticationRequiredError();
     }
     if (!isAccessTokenValid(session)) {
       throw new Error('로그인 세션을 갱신하지 못해 탈퇴를 진행할 수 없습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.');
@@ -188,10 +193,18 @@ export class AuthRepository {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${session.accessToken}` },
     });
+    if (res.status === 401) {
+      await this.endAccountSession();
+      throw new AuthReauthenticationRequiredError();
+    }
     if (!res.ok) throw new Error(`계정 삭제 실패 (HTTP ${res.status})`);
+    await this.endAccountSession();
+  }
+
+  private async endAccountSession(): Promise<void> {
     await this.storage.writeForceLogin(true);
-    await this.storage.clear();
     this.generation++;
+    await this.clearSession();
   }
 
   // ── 리프레시 ──────────────────────────────────────────────
