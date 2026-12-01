@@ -1,8 +1,6 @@
 import { StyleSheet, View } from 'react-native';
-import { HText, HandolIconLabel, Icon, LoadingIndicator, ErrorRetryView, type IconName } from '@/design-system';
-import { useQueryClient } from '@tanstack/react-query';
-import { buildRestaurantMenus, cardsFor, MEAL_LABEL, type MealType, type Restaurant } from '../model';
-import { useMeals } from '../hooks';
+import { HText, HandolIconLabel, Icon, type IconName } from '@/design-system';
+import { cardsFor, MEAL_LABEL, type MealType, type RestaurantMenu } from '../model';
 import { ChevronDownIcon } from './MealIcons';
 import { RestaurantCard } from './RestaurantCard';
 
@@ -13,23 +11,9 @@ const MEAL_ICON: Record<MealType, IconName> = {
   dinner: 'mealDinner',
 };
 
-/** 끼니 헤더 + 식당 카드들. 식사 목록(날짜별)을 여기서 불러온다. */
-export function MealCards({ restaurants, mealType, day }: { restaurants: Restaurant[]; mealType: MealType; day: string }) {
-  const meals = useMeals(day);
-  const client = useQueryClient();
-  if (meals.isPending) {
-    return (
-      <View style={styles.loading}>
-        <LoadingIndicator />
-      </View>
-    );
-  }
-  if (meals.isError) {
-    return (
-      <ErrorRetryView title="식단 정보를 불러올 수 없습니다." onRetry={() => void client.invalidateQueries({ queryKey: ['school_meal', 'meals', day] })} />
-    );
-  }
-  const cards = cardsFor(buildRestaurantMenus(restaurants, meals.data), mealType);
+/** 선택된 끼니의 헤더와 식당 카드. */
+export function MealCards({ menus, mealType }: { menus: RestaurantMenu[]; mealType: MealType }) {
+  const cards = cardsFor(menus, mealType);
   return (
     <View>
       <View style={styles.header}>
@@ -79,7 +63,6 @@ export function MealCards({ restaurants, mealType, day }: { restaurants: Restaur
 }
 
 const styles = StyleSheet.create({
-  loading: { paddingVertical: 40, alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 13 },
   titleWrap: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   bullet: { width: 23, alignItems: 'center' },

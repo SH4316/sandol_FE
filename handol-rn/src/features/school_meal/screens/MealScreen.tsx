@@ -6,10 +6,10 @@ import { AppTopBar, ErrorRetryView, GradientBackground, HText, LoadingIndicator,
 import { MealCards } from '../components/MealCards';
 import { DateStrip, MealTabs } from '../components/MealPickers';
 import { useMeals, useRestaurants } from '../hooks';
-import { buildRestaurantMenus, defaultMeal, nowMealType, todayIso, weekDays, type MealType } from '../model';
+import { buildRestaurantMenus, currentMinutes, defaultMeal, mealTabsFor, nowMealType, todayIso, weekDays, type MealType } from '../model';
 
 /**
- * 학식 탭 (Figma 학식-2): 요일 스트립(이번 주 월~일) → 끼니 탭(조식·점심·저녁) →
+ * 학식 탭 (Figma 학식-2): 요일 스트립(이번 주 월~일) → 끼니 탭 →
  * 그 끼니를 내는 식당 카드.
  */
 export default function MealScreen() {
@@ -24,7 +24,11 @@ export default function MealScreen() {
 
   const isToday = day === today;
   const menus = restaurants.data && meals.data ? buildRestaurantMenus(restaurants.data, meals.data) : null;
-  const mealType = picked ?? defaultMeal({ isToday, menus });
+  const types = mealTabsFor(menus);
+  const visiblePick = picked && types.includes(picked) ? picked : null;
+  if (menus && visiblePick !== picked) setPicked(visiblePick);
+  const nowMinutes = currentMinutes();
+  const mealType = visiblePick ?? defaultMeal({ isToday, menus, nowMinutes });
 
   return (
     <GradientBackground>
@@ -45,7 +49,7 @@ export default function MealScreen() {
           }}
         />
         <View style={styles.gap18} />
-        <MealTabs selected={mealType} nowType={isToday ? nowMealType() : null} onSelect={setPicked} />
+        <MealTabs types={types} selected={mealType} nowType={isToday ? nowMealType(nowMinutes) : null} onSelect={setPicked} />
         <View style={styles.gap24} />
         {restaurants.isPending ? (
           <View style={styles.loading}>
@@ -56,9 +60,16 @@ export default function MealScreen() {
             title="식당 정보를 불러올 수 없습니다."
             onRetry={() => void client.invalidateQueries({ queryKey: ['school_meal', 'restaurants'] })}
           />
-        ) : (
-          <MealCards restaurants={restaurants.data} mealType={mealType} day={day} />
-        )}
+        ) : meals.isPending ? (
+          <View style={styles.mealsLoading}>
+            <LoadingIndicator />
+          </View>
+        ) : meals.isError ? (
+          <ErrorRetryView
+            title="식단 정보를 불러올 수 없습니다."
+            onRetry={() => void client.invalidateQueries({ queryKey: ['school_meal', 'meals', day] })}
+          />
+        ) : menus && <MealCards menus={menus} mealType={mealType} />}
       </ScrollView>
     </GradientBackground>
   );
@@ -69,4 +80,5 @@ const styles = StyleSheet.create({
   gap18: { height: 18 },
   gap24: { height: 24 },
   loading: { paddingTop: 60, alignItems: 'center' },
+  mealsLoading: { paddingVertical: 40, alignItems: 'center' },
 });

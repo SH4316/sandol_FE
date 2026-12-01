@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { CHIP_HEIGHT, HPressable, HText, colors, radius } from '@/design-system';
-import { MEAL_LABEL, MEAL_TABS, type MealType, type WeekDay } from '../model';
+import { CHIP_HEIGHT, HPressable, HText, colors, radius, spacing } from '@/design-system';
+import { MEAL_LABEL, type MealType, type WeekDay } from '../model';
 
 /** 요일 칸 사이 6, 끼니 칸 사이 25 (Figma 2:6525 / 2:6540~6544) */
 const DATE_GAP = 6;
@@ -70,19 +70,30 @@ export function DateStrip({ days, selected, onSelect }: { days: WeekDay[]; selec
 
 /** 끼니 탭. 오늘이면 지금 끼니 탭에 '• NOW' 를 붙인다. */
 export function MealTabs({
+  types,
   selected,
   nowType,
   onSelect,
 }: {
+  types: readonly MealType[];
   selected: MealType;
   nowType: MealType | null;
   onSelect: (t: MealType) => void;
 }) {
+  const hasBrunch = types.includes('brunch');
   return (
-    <View style={[styles.row, { gap: MEAL_GAP }]}>
-      {MEAL_TABS.map((type) => (
+    <View style={[styles.row, { gap: hasBrunch ? spacing.sm : MEAL_GAP }]}>
+      {types.map((type) => (
         <Pill key={type} selected={type === selected} onPress={() => onSelect(type)} minWidth={0} minHeight={CHIP_HEIGHT}>
-          <HText variant="caption" weight="bold" tone={type === selected ? 'onPrimary' : undefined} numberOfLines={1} style={styles.center}>
+          <HText
+            variant="caption"
+            weight="bold"
+            tone={type === selected ? 'onPrimary' : undefined}
+            numberOfLines={1}
+            adjustsFontSizeToFit={hasBrunch}
+            minimumFontScale={0.7}
+            style={styles.center}
+          >
             {type === nowType ? `${MEAL_LABEL[type]} • NOW` : MEAL_LABEL[type]}
           </HText>
         </Pill>

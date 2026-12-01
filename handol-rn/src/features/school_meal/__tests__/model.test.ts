@@ -6,6 +6,7 @@ import {
   formatRange,
   formatWon,
   locationOf,
+  mealTabsFor,
   nowMealType,
   weekDays,
   type Meal,
@@ -62,6 +63,24 @@ describe('school_meal model', () => {
     expect(defaultMeal({ isToday: false, menus, nowMinutes: min(19) })).toBe('lunch');
     expect(defaultMeal({ isToday: true, menus: null, nowMinutes: min(19) })).toBe('dinner');
     expect(defaultMeal({ isToday: true, menus: buildRestaurantMenus([base], []), nowMinutes: min(9) })).toBe('breakfast');
+  });
+
+  it('adds brunch between breakfast and lunch only when the day has a brunch menu', () => {
+    const restaurant = { ...base, brunchTime: { start: '10:00', end: '12:00' } };
+    const withHoursOnly = buildRestaurantMenus([restaurant], [meal('brunch', [])]);
+    const withBrunch = buildRestaurantMenus([base], [meal('brunch', ['토스트'])]);
+    expect(mealTabsFor(null)).toEqual(['breakfast', 'lunch', 'dinner']);
+    expect(mealTabsFor(withHoursOnly)).toEqual(['breakfast', 'lunch', 'dinner']);
+    expect(mealTabsFor(withBrunch)).toEqual(['breakfast', 'brunch', 'lunch', 'dinner']);
+  });
+
+  it('includes brunch in the default meal rotation', () => {
+    const menus = buildRestaurantMenus([base], [meal('brunch', ['토스트']), meal('lunch', ['점심'])]);
+    expect(defaultMeal({ isToday: true, menus, nowMinutes: min(9) })).toBe('brunch');
+    expect(defaultMeal({ isToday: true, menus, nowMinutes: min(12) })).toBe('lunch');
+    expect(defaultMeal({ isToday: false, menus, nowMinutes: min(12) })).toBe('brunch');
+    const brunchOnly = buildRestaurantMenus([base], [meal('brunch', ['토스트'])]);
+    expect(defaultMeal({ isToday: true, menus: brunchOnly, nowMinutes: min(18) })).toBe('brunch');
   });
 
   it('lists only restaurants serving the meal', () => {

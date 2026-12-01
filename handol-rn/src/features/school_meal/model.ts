@@ -11,11 +11,9 @@ export const MEAL_LABEL: Record<MealType, string> = {
   dinner: '저녁',
 };
 
-/** 학식 탭의 끼니 탭 */
-export const MEAL_TABS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];
-
 /** 표시 순서 고정: 조식 → 브런치 → 점심 → 저녁 */
 const MEAL_ORDER: readonly MealType[] = ['breakfast', 'brunch', 'lunch', 'dinner'];
+const STANDARD_MEAL_TABS = MEAL_ORDER.filter((type) => type !== 'brunch');
 
 export interface TimeRange {
   start: string;
@@ -204,9 +202,15 @@ export function findCurrentOrNextSlot(slots: MenuSlot[], nowMinutes: number = cu
   return withMenu[0];
 }
 
+/** 선택한 날짜에 제공하는 브런치 식단이 있을 때만 탭을 추가한다. */
+export function mealTabsFor(menus: RestaurantMenu[] | null): readonly MealType[] {
+  const hasBrunch = menus?.some(({ slots }) => slots.some((slot) => slot.mealType === 'brunch' && slot.menu.length > 0));
+  return hasBrunch ? MEAL_ORDER : STANDARD_MEAL_TABS;
+}
+
 /**
- * 기본 끼니. 오늘이면 지금 끼니부터 뒤로(조식→점심→저녁) 돌며 메뉴 있는 첫 끼니,
- * 아니면 메뉴 있는 첫 끼니. 하나도 없거나 로딩 전이면 지금 끼니.
+ * 기본 끼니. 오늘이면 지금 끼니부터 표시 순서대로 돌며 메뉴 있는 첫 끼니,
+ * 다른 날이면 메뉴 있는 첫 끼니. 하나도 없거나 로딩 전이면 지금 끼니.
  */
 export function defaultMeal(args: {
   isToday: boolean;
@@ -217,9 +221,9 @@ export function defaultMeal(args: {
   if (!args.menus) return now;
   const available = new Set<MealType>();
   for (const menu of args.menus) for (const s of menu.slots) if (s.menu.length > 0) available.add(s.mealType);
-  const start = args.isToday ? MEAL_TABS.indexOf(now) : 0;
-  for (let i = 0; i < MEAL_TABS.length; i++) {
-    const type = MEAL_TABS[(start + i) % MEAL_TABS.length];
+  const start = args.isToday ? MEAL_ORDER.indexOf(now) : 0;
+  for (let i = 0; i < MEAL_ORDER.length; i++) {
+    const type = MEAL_ORDER[(start + i) % MEAL_ORDER.length];
     if (available.has(type)) return type;
   }
   return now;
