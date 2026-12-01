@@ -15,7 +15,7 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 const mockGet = jest.mocked(api.get);
 const generalPath = '/notice-notification/notice';
 const dormitoryPath = '/notice-notification/dormitory-notice';
-const more = '이전 공지 더 불러오기';
+const more = '이전 공지 더 보기';
 const retry = '이전 공지 다시 불러오기';
 
 const notice = (id: number, title: string) => ({

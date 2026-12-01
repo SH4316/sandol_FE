@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { HandolButton, HText, LoadingIndicator, colors, metrics, spacing } from '@/design-system';
+import { HandolButton, HPressable, HText, LoadingIndicator, MaterialIcon, colors, metrics, radius, spacing } from '@/design-system';
 import { isNewNotice, keyOf, newCutoff, type Notice } from '../model';
 import { toggleBookmark, useBookmarks, useSeen } from '../storage';
 import { NoticeCard } from './NoticeCard';
@@ -115,23 +115,32 @@ function MoreNoticesButton({ onPress, isLoading, isRefreshing, hasError }: {
   isRefreshing: boolean;
   hasError: boolean;
 }) {
-  const label = hasError ? '이전 공지 다시 불러오기' : '이전 공지 더 불러오기';
+  const label = hasError ? '이전 공지 다시 불러오기' : '이전 공지 더 보기';
+  const disabled = isLoading || isRefreshing;
   return (
-    <View style={styles.more}>
+    <View style={styles.pagination}>
       {hasError && !isLoading && !isRefreshing && (
         <HText variant="caption" tone="muted" accessibilityLiveRegion="polite" style={styles.moreError}>
           이전 공지를 불러오지 못했습니다.
         </HText>
       )}
-      <HandolButton
-        label={label}
+      <HPressable
+        accessibilityRole="button"
         accessibilityLabel={isLoading ? '이전 공지 불러오는 중' : label}
-        isLoading={isLoading}
-        onPress={isRefreshing ? undefined : onPress}
-        variant="outlined"
-        height={48}
-        style={styles.moreButton}
-      />
+        accessibilityState={{ busy: isLoading, disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        style={styles.loadMore}
+      >
+        <HText variant="caption" tone={disabled ? 'muted' : 'secondary'}>
+          {isLoading ? '불러오는 중' : label}
+        </HText>
+        {isLoading ? (
+          <ActivityIndicator size="small" color={colors.muted} />
+        ) : (
+          <MaterialIcon name="keyboardArrowDown" size={18} color={colors.muted} />
+        )}
+      </HPressable>
     </View>
   );
 }
@@ -144,4 +153,15 @@ const styles = StyleSheet.create({
   more: { padding: spacing.md, alignItems: 'center' },
   moreError: { textAlign: 'center', marginBottom: spacing.sm },
   moreButton: { width: 'auto' },
+  pagination: { paddingVertical: spacing.xs, alignItems: 'center' },
+  loadMore: {
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+  },
 });
