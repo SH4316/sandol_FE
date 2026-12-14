@@ -5,12 +5,15 @@ import { colors, HandolTextButton, HText, HPressable, images, radius, spacing } 
 /** Material TextButton 은 터치 영역을 최소 48dp 로 채운다(MaterialTapTargetSize.padded) */
 const TEXT_BUTTON_MIN_HEIGHT = 48;
 
-type SocialProps = { source: number; label: string; onPress?: () => void };
+type SocialProps = { source: number; label: string; onPress?: () => void; clipRadius?: number };
+
+/** 카카오 로그인 버튼 공식 리소스(kakao_login_*.svg, 높이 46)의 모서리 */
+const KAKAO_RADIUS = 8;
 
 /** 소셜 로그인 버튼 46×47 (_SocialButton) */
-export function SocialButton({ source, label, onPress }: SocialProps) {
+export function SocialButton({ source, label, onPress, clipRadius = radius.md }: SocialProps) {
   return (
-    <View style={styles.socialClip}>
+    <View style={[styles.socialClip, { borderRadius: clipRadius }]}>
       <HPressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !onPress }} disabled={!onPress} onPress={onPress}>
         <Image source={source} contentFit="contain" style={styles.socialImage} accessible={false} />
       </HPressable>
@@ -22,7 +25,7 @@ export function SocialButton({ source, label, onPress }: SocialProps) {
 export function SocialRow({ isBusy, onKakao, onGoogle, onApple }: { isBusy: boolean; onKakao: () => void; onGoogle: () => void; onApple: () => void }) {
   return (
     <View style={styles.socialRow}>
-      <SocialButton source={images.kakao} label="카카오로 로그인" onPress={isBusy ? undefined : onKakao} />
+      <SocialButton source={images.kakao} label="카카오로 로그인" clipRadius={KAKAO_RADIUS} onPress={isBusy ? undefined : onKakao} />
       <SocialButton source={images.google} label="Google로 로그인" onPress={isBusy ? undefined : onGoogle} />
       <SocialButton source={images.apple} label="Apple로 로그인" onPress={isBusy ? undefined : onApple} />
     </View>
@@ -65,7 +68,7 @@ export function SignUpLink({ onPress }: { onPress?: () => void }) {
 
 const styles = StyleSheet.create({
   socialRow: { flexDirection: 'row', justifyContent: 'center', gap: spacing.md },
-  socialClip: { borderRadius: radius.md, overflow: 'hidden' },
+  socialClip: { overflow: 'hidden' },
   socialImage: { width: 46, height: 47 },
   textActionClip: { borderRadius: radius.md, overflow: 'hidden', alignSelf: 'stretch' },
   textActionStretch: { alignSelf: 'stretch' },

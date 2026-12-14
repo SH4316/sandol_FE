@@ -4,7 +4,7 @@ import * as Updates from 'expo-updates';
  * 이 런타임(앱 버전)에 올린 OTA 순번. 스토어 빌드는 0, OTA 를 낼 때마다 release/<버전> 브랜치에서 1씩 올린다.
  * 표기는 <앱 버전>+ota.<순번> (예: 0.3.25+ota.1). 다음 스토어 빌드에서 0으로 되돌린다.
  */
-export const OTA_REVISION = 4;
+export const OTA_REVISION = 5;
 
 /** 화면에 보이는 앱 버전. 예: v0.3.25 (OTA 1) */
 export function versionLabel(nativeVersion: string | null): string {
