@@ -36,8 +36,6 @@ interface Props {
   onChange: (v: RangeValue) => void;
   /** 손을 뗄 때 */
   onChangeEnd: (v: RangeValue) => void;
-  /** 스크린리더가 읽을 현재 구간 (예: '13시부터 15시까지') */
-  valueText?: (v: RangeValue) => string;
 }
 
 /** x 좌표 → 가장 가까운 칸 */
@@ -118,7 +116,7 @@ export function RangeSlider({ count, value, formatValue, onChange, onChangeEnd }
     const max = thumb === 'start' ? current.value.end - 1 : current.count - 1;
     if (index < min || index > max) return;
 
-    // Keep back-to-back accessibility actions relative to the latest committed tick.
+    // 연달아 들어오는 스크린리더 조작이 방금 확정한 칸을 기준으로 움직이게 한다.
     current.value = { ...current.value, [thumb]: index };
     hapticSelection();
     current.onChangeEnd(current.value);
@@ -135,7 +133,7 @@ export function RangeSlider({ count, value, formatValue, onChange, onChangeEnd }
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       >
         <View pointerEvents="box-none" style={styles.fill}>
-          <View pointerEvents="none" style={[styles.track, { left: THUMB_RADIUS, right: THUMB_RADIUS }]} />
+          <View pointerEvents="none" style={styles.track} />
           <View pointerEvents="none" style={[styles.active, { left: xOf(value.start), width: xOf(value.end) - xOf(value.start) }]} />
           {held ? <View pointerEvents="none" style={[styles.overlay, { left: heldX - OVERLAY_RADIUS }]} /> : null}
           {THUMBS.map(({ key, label }) => (
@@ -155,15 +153,6 @@ export function RangeSlider({ count, value, formatValue, onChange, onChangeEnd }
     </GestureDetector>
   );
 }
-
-const A11Y_ACTIONS = [
-  { name: 'increment', label: '구간을 뒤로' },
-  { name: 'decrement', label: '구간을 앞으로' },
-  { name: 'startLater', label: '시작 시간 늦추기' },
-  { name: 'startEarlier', label: '시작 시간 당기기' },
-  { name: 'endLater', label: '끝 시간 늦추기' },
-  { name: 'endEarlier', label: '끝 시간 당기기' },
-];
 
 const styles = StyleSheet.create({
   root: { height: THUMB_RADIUS * 2 },

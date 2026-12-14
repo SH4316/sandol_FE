@@ -31,6 +31,7 @@ jest.mock('@/design-system', () => ({
   ...jest.requireActual('@/design-system/tokens'),
   ...jest.requireActual('@/design-system/components/HText'),
   ...jest.requireActual('@/design-system/components/Pressable'),
+  ...jest.requireActual('@/design-system/components/HandolChip'),
 }));
 
 const startLabel = '조회 시작 시간';
